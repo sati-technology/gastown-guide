@@ -292,6 +292,202 @@ gt dashboard --port 8080
 | Cancel Ralph | `/cancel-ralph` |
 | Verify setup | `gt doctor` |
 
+## Cost Optimization Guide
+
+Autonomous agent loops can be expensive. Here's how to maximize results while minimizing costs.
+
+### Cost Estimation
+
+| Scenario | Iterations | Estimated Cost |
+|----------|------------|----------------|
+| Simple bug fix | 10-20 | $5-15 |
+| Single feature | 20-40 | $15-40 |
+| Test coverage sprint | 30-50 | $25-50 |
+| Overnight feature build | 50-100 | $50-150 |
+| Multi-rig migration | 100-200 | $100-300 |
+
+**Cost factors:**
+- Context window size (larger codebase = more tokens)
+- Number of iterations
+- Complexity of each iteration
+
+### 1. Write Specific Prompts
+
+Vague prompts waste iterations. Be explicit about requirements.
+
+**Bad (vague, wastes iterations):**
+```
+Build a user dashboard
+```
+
+**Good (specific, fewer iterations):**
+```
+Build a user dashboard with:
+- Components: MetricCard, ActivityFeed, QuickActions
+- Data: Fetch from GET /api/dashboard
+- Tests: Jest, >80% coverage
+- Output <promise>DONE</promise> when tests pass
+```
+
+### 2. Set Appropriate Iteration Limits
+
+Always use `--max-iterations` as a safety net.
+
+| Task Complexity | Suggested Limit |
+|-----------------|-----------------|
+| Simple fix | 5-10 |
+| Single feature | 15-25 |
+| Complex feature | 30-50 |
+| Overnight build | 50-100 |
+
+```bash
+# Start conservative, increase if needed
+/ralph-loop "task" --max-iterations 20
+```
+
+### 3. Break Work into Smaller Convoy Issues
+
+Smaller tasks are cheaper to retry and easier to monitor.
+
+**Expensive (one massive task):**
+```bash
+# Single Ralph loop for entire auth system
+# 100+ iterations, hard to debug, high cost if it fails
+/ralph-loop "Build entire authentication system" --max-iterations 100
+```
+
+**Cheaper (convoy of small tasks):**
+```bash
+gt convoy create "Auth System" \
+  auth-models \        # ~15 iterations
+  auth-endpoints \     # ~20 iterations
+  auth-middleware \    # ~10 iterations
+  auth-tests           # ~15 iterations
+
+# Total: ~60 iterations
+# Benefit: Can cancel/restart individual pieces
+```
+
+### 4. Include Self-Verification Commands
+
+Let Claude verify its own work to reduce wasted iterations.
+
+```
+After each change:
+1. Run: npm test
+2. Run: npm run lint
+3. If errors, fix before continuing
+4. Only proceed when all checks pass
+```
+
+### 5. Define Clear Completion Criteria
+
+Vague criteria cause loops to run forever or exit prematurely.
+
+**Vague (never completes):**
+```
+Make the code better
+```
+
+**Clear (exits when done):**
+```
+When ALL conditions are met:
+- npm test passes with 0 failures
+- npm run build succeeds
+- npm run lint shows 0 errors
+- Test coverage > 80%
+
+Output: <promise>COMPLETE</promise>
+```
+
+### 6. Monitor Progress and Cancel Early
+
+Don't let stuck loops burn through your budget.
+
+```bash
+# Check progress periodically
+gt convoy status
+gt agents
+
+# View what's happening
+git log --oneline -10
+
+# If stuck or going in circles, cancel immediately
+/cancel-ralph
+```
+
+### 7. Skip Ralph for Simple Tasks
+
+Not everything needs autonomous loops.
+
+```bash
+# Simple task - just spawn polecat, no Ralph needed
+gt sling fix-typo myrig
+# Polecat fixes it in one shot, minimal cost
+```
+
+### 8. Use the Mayor for Optimal Task Sizing
+
+Let the Mayor plan before spawning workers.
+
+```
+# In Mayor session
+"Analyze this feature request and break it into issues
+that can each be completed in under 20 Ralph iterations.
+Prioritize by dependency order."
+```
+
+### 9. Create Reusable Beads Formulas
+
+Standardize common workflows to avoid re-prompting.
+
+```yaml
+# .beads/formulas/add-feature.yaml
+name: add-feature
+steps:
+  - create-interface
+  - implement-core
+  - add-tests
+  - update-docs
+```
+
+```bash
+bd cook add-feature --name user-settings
+```
+
+### 10. Start Small, Scale Up
+
+Test your prompts with low iteration limits first.
+
+```bash
+# Test with 5 iterations to verify prompt works
+/ralph-loop "task..." --max-iterations 5
+
+# If working well, increase
+/ralph-loop "task..." --max-iterations 30
+```
+
+### Cost Optimization Checklist
+
+Before starting a Ralph loop, verify:
+
+- [ ] Prompt has specific, measurable requirements
+- [ ] Completion criteria is unambiguous
+- [ ] `--max-iterations` is set appropriately
+- [ ] Self-verification commands are included
+- [ ] Task is appropriately sized (not too large)
+- [ ] You're monitoring progress periodically
+
+### When to Use Each Approach
+
+| Scenario | Recommended Approach | Why |
+|----------|---------------------|-----|
+| Quick fix | Polecat only | One-shot, minimal cost |
+| Clear feature | Ralph (20-30 iter) | Iterative refinement |
+| Complex feature | Convoy + Ralph | Track progress, retry pieces |
+| Exploration/research | Mayor only | Planning, no iteration needed |
+| Migration | Convoy + selective Ralph | Some tasks need iteration, others don't |
+
 ## Additional Resources
 
 - [Troubleshooting Guide](TROUBLESHOOTING.md)
